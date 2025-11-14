@@ -1,20 +1,47 @@
 import type { PluginOption } from "vite"
 
-const PLUGIN_NAME_PRE = "gsweb-pre"
-const PLUGIN_NAME_POST = "gsweb-post"
+import { type Options, fixOptions } from "./options"
+import { transHtmlAndBundle } from "./trans-html"
 
-type Options = {}
+const PLUGIN_NAME = "gsweb"
 
-function pre(options?: Options): PluginOption {
+export default function (options?: Options): PluginOption {
+  const fixed = fixOptions(options)
+  let build = false
+
   return {
-    name: PLUGIN_NAME_PRE,
+    name: PLUGIN_NAME,
+
+    configResolved(config) {
+      build = config.command === "build"
+    },
+
+    buildStart() {
+      if (build) {
+        // emit empty styles html
+        this.emitFile({
+          type: "asset",
+          fileName: fixed.stylesHtmlName + ".html",
+          needsCodeReference: false,
+          source: "",
+        })
+        // emit empty scripts html
+        this.emitFile({
+          type: "asset",
+          fileName: fixed.scriptsHtmlName + ".html",
+          needsCodeReference: false,
+          source: "",
+        })
+      }
+    },
+
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        if (build && ctx.bundle) {
+          return transHtmlAndBundle(fixed, html, ctx.bundle)
+        }
+      },
+    },
   }
 }
-
-function post(): PluginOption {
-  return {
-    name: PLUGIN_NAME_POST,
-  }
-}
-
-export default [pre, post] as [typeof pre, typeof post]

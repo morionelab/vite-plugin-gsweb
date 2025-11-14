@@ -17,6 +17,10 @@
   },
   "homepage": "https://github.com/morionelab/vite-plugin-gsweb#readme",
   "description": "",
+  "dependencies": {
+    "parse5-html-rewriting-stream": "^8.0.0",
+    "parse5-sax-parser": "^8.0.0"
+  },
   "devDependencies": {
     "@types/node": "^24.10.1",
     "rollup": "^4.53.2",
