@@ -1,9 +1,16 @@
+import { createLogger } from 'vite';
 import { RewritingStream } from 'parse5-html-rewriting-stream';
+import MagicString from 'magic-string';
+import path from 'node:path';
 
 function fixOptions(o) {
   return {
     stylesHtmlName: o?.stylesHtmlName ?? "styles",
-    scriptsHtmlName: o?.scriptsHtmlName ?? "scripts"
+    scriptsHtmlName: o?.scriptsHtmlName ?? "scripts",
+    mainJsId: o?.mainJsId ?? "virtual:gsweb?doGet",
+    mainJsName: o?.mainJsName ?? "main",
+    manifestJson: o?.manifestJson ?? null,
+    gsRunDevId: o?.gsRunDevId ?? null
   };
 }
 
@@ -204,17 +211,139 @@ class TransferedStyleContext extends BaseContext {
   }
 }
 
+function transGs(code, ast) {
+  const ms = new MagicString(code);
+  ast.body.forEach((node) => {
+    const start = node.start;
+    const end = node.end;
+    switch (node.type) {
+      case "ImportDeclaration":
+      case "ExportAllDeclaration":
+        ms.remove(start, end);
+        break;
+      case "ExportNamedDeclaration": {
+        let inner = null;
+        if (node.declaration) {
+          inner = node.declaration;
+        }
+        if (inner) {
+          const innerStart = inner.start;
+          const innerEnd = inner.end;
+          ms.remove(start, innerStart);
+          ms.remove(innerEnd, end);
+        } else {
+          ms.remove(start, end);
+        }
+        break;
+      }
+      case "ExportDefaultDeclaration": {
+        let inner = null;
+        if (node.declaration) {
+          if (node.declaration.type == "FunctionDeclaration" && node.declaration.id !== null) {
+            inner = node.declaration;
+          } else if (node.declaration.type == "ClassDeclaration" && node.declaration.id !== null) {
+            inner = node.declaration;
+          }
+        }
+        if (inner) {
+          const innerStart = inner.start;
+          const innerEnd = inner.end;
+          ms.remove(start, innerStart);
+          ms.remove(innerEnd, end);
+        } else {
+          ms.remove(start, end);
+        }
+      }
+    }
+  });
+  return ms.toString();
+}
+
+function doGetGs(fixed) {
+  const htmlFile = JSON.stringify("index.html");
+  return `
+export function doGet() {
+  return HtmlService
+    .createTemplateFromFile(${htmlFile})
+    .evaluate()
+}
+`;
+}
+function gsRunJs() {
+  return `
+const proxy = new Proxy(
+  {},
+  {
+    get(_, name) {
+      return (...args) =>
+        new Promise((resolve, reject) => {
+          const run = google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject)
+          
+          try {
+            run[name](...args)
+          } catch (e) {
+            reject("unknown function: " + name)
+          }
+        })
+    },
+  }
+)
+
+export default proxy
+`;
+}
+
+async function loadManifestJson(fs, root, fixed) {
+  const paths = [];
+  if (fixed.manifestJson) {
+    paths.push(path.join(root, fixed.manifestJson));
+  } else {
+    paths.push(path.join(root, "appsscript.json"));
+    paths.push(path.join(root, "src", "appsscript.json"));
+  }
+  for (const jsonPath of paths) {
+    try {
+      return await fs.readFile(jsonPath);
+    } catch (error) {
+    }
+  }
+  return null;
+}
+
 const PLUGIN_NAME = "gsweb";
+const VIRTUAL_ID_RE = /^virtual:gsweb\?([a-z]+)$/i;
+const RESOLVED_ID_DO_GET = "\0gsweb?doGet";
+const RESOLVED_ID_GS_RUN = "\0gsweb?gsRun";
+const DUMMY_MAIN = "__gsweb.js";
 function index(options) {
   const fixed = fixOptions(options);
+  let root = ".";
   let build = false;
+  let logger = null;
   return {
     name: PLUGIN_NAME,
     configResolved(config) {
       build = config.command === "build";
+      root = config.root;
+      logger = config.customLogger ?? createLogger(void 0, {
+        prefix: PLUGIN_NAME
+      });
     },
-    buildStart() {
+    async buildStart() {
       if (build) {
+        const manifestJson = await loadManifestJson(this.fs, root, fixed);
+        if (manifestJson) {
+          this.emitFile({
+            type: "asset",
+            fileName: "appsscript.json",
+            needsCodeReference: false,
+            source: manifestJson
+          });
+        } else {
+          logger?.warn("appsscript.json is missing", { timestamp: true });
+        }
         this.emitFile({
           type: "asset",
           fileName: fixed.stylesHtmlName + ".html",
@@ -227,6 +356,64 @@ function index(options) {
           needsCodeReference: false,
           source: ""
         });
+        this.emitFile({
+          type: "chunk",
+          id: fixed.mainJsId,
+          fileName: DUMMY_MAIN,
+          preserveSignature: "strict"
+        });
+      }
+    },
+    resolveId(source) {
+      const match = VIRTUAL_ID_RE.exec(source);
+      if (!match) return;
+      const key = match[1]?.toLowerCase();
+      if (key == "doget") {
+        if (build) {
+          return RESOLVED_ID_DO_GET;
+        }
+      } else if (key == "gsrun") {
+        if (build) {
+          return RESOLVED_ID_GS_RUN;
+        } else {
+          if (fixed.gsRunDevId) {
+            return this.resolve(fixed.gsRunDevId);
+          } else {
+            logger?.error(
+              "gsRunDev must be set to use virtual:gsweb?gsRun in dev"
+            );
+          }
+        }
+      }
+    },
+    load(id) {
+      if (build) {
+        if (id == RESOLVED_ID_DO_GET) {
+          return {
+            code: doGetGs()
+          };
+        } else if (id == RESOLVED_ID_GS_RUN) {
+          return {
+            code: gsRunJs()
+          };
+        }
+      }
+    },
+    renderChunk(code, chunk, options2, meta) {
+      if (build && chunk.fileName == DUMMY_MAIN) {
+        const ast = this.parse(code);
+        const trans = transGs(code, ast);
+        this.emitFile({
+          type: "prebuilt-chunk",
+          fileName: fixed.mainJsName + ".js",
+          code: trans
+        });
+        return "";
+      }
+    },
+    generateBundle(options2, bundle) {
+      if (build) {
+        delete bundle[DUMMY_MAIN];
       }
     },
     transformIndexHtml: {

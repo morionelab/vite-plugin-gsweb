@@ -9,7 +9,12 @@ export default defineConfig([
       dir: "dist",
       format: "es",
     },
-    external: [/^node:/, "vite", "parse5-html-rewriting-stream"],
+    external: [
+      /^node:/,
+      "magic-string",
+      "parse5-html-rewriting-stream",
+      "vite",
+    ],
     plugins: [esbuild()],
   },
   {
