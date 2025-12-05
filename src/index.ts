@@ -118,7 +118,7 @@ export default function (options?: Options): PluginOption {
 
         this.emitFile({
           type: "prebuilt-chunk",
-          fileName: fixed.mainJsName + ".js",
+          fileName: fixed.mainGsName + ".js",
           code: trans,
         })
 

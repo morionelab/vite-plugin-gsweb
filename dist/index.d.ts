@@ -4,7 +4,7 @@ type Options = {
     stylesHtmlName?: string;
     scriptsHtmlName?: string;
     mainJsId?: string;
-    mainJsName?: string;
+    mainGsName?: string;
     manifestJson?: string;
     gsRunDevId?: string;
 };

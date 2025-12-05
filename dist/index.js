@@ -8,7 +8,7 @@ function fixOptions(o) {
     stylesHtmlName: o?.stylesHtmlName ?? "styles",
     scriptsHtmlName: o?.scriptsHtmlName ?? "scripts",
     mainJsId: o?.mainJsId ?? "virtual:gsweb?doGet",
-    mainJsName: o?.mainJsName ?? "main",
+    mainGsName: o?.mainGsName ?? "main",
     manifestJson: o?.manifestJson ?? null,
     gsRunDevId: o?.gsRunDevId ?? null
   };
@@ -380,7 +380,7 @@ function index(options) {
             return this.resolve(fixed.gsRunDevId);
           } else {
             logger?.error(
-              "gsRunDev must be set to use virtual:gsweb?gsRun in dev"
+              "gsRunDevId must be set to use virtual:gsweb?gsRun in dev"
             );
           }
         }
@@ -405,7 +405,7 @@ function index(options) {
         const trans = transGs(code, ast);
         this.emitFile({
           type: "prebuilt-chunk",
-          fileName: fixed.mainJsName + ".js",
+          fileName: fixed.mainGsName + ".js",
           code: trans
         });
         return "";
