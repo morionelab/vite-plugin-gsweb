@@ -90,7 +90,7 @@ export default function (options?: Options): PluginOption {
             return this.resolve(fixed.gsRunDevId)
           } else {
             logger?.error(
-              "gsRunDev must be set to use virtual:gsweb?gsRun in dev"
+              "gsRunDevId must be set to use virtual:gsweb?gsRun in dev"
             )
           }
         }
