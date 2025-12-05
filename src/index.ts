@@ -87,7 +87,11 @@ export default function (options?: Options): PluginOption {
           return RESOLVED_ID_GS_RUN
         } else {
           if (fixed.gsRunDevId) {
-            return this.resolve(fixed.gsRunDevId)
+            const resolved = this.resolve(fixed.gsRunDevId)
+            if (!resolved) {
+              logger?.error("failed in resolving gsRunDevId")
+            }
+            return resolved
           } else {
             logger?.error(
               "gsRunDevId must be set to use virtual:gsweb?gsRun in dev"
