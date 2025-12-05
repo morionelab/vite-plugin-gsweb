@@ -6,6 +6,9 @@
   "scripts": {
     "build": "rollup --config rollup.config.ts --configPlugin esbuild"
   },
+  "files": [
+    "dist"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/morionelab/vite-plugin-gsweb.git"
