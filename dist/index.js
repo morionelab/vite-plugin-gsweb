@@ -3,14 +3,15 @@ import { RewritingStream } from 'parse5-html-rewriting-stream';
 import MagicString from 'magic-string';
 import path from 'node:path';
 
-function fixOptions(o) {
+function fixOptions(opts) {
   return {
-    stylesHtmlName: o?.stylesHtmlName ?? "styles",
-    scriptsHtmlName: o?.scriptsHtmlName ?? "scripts",
-    mainJsId: o?.mainJsId ?? "virtual:gsweb?doGet",
-    mainGsName: o?.mainGsName ?? "main",
-    manifestJson: o?.manifestJson ?? null,
-    gsRunDevId: o?.gsRunDevId ?? null
+    stylesHtmlName: opts?.stylesHtmlName ?? "styles",
+    scriptsHtmlName: opts?.scriptsHtmlName ?? "scripts",
+    mainJsId: opts?.mainJsId ?? "virtual:gsweb?doGet",
+    mainGsName: opts?.mainGsName ?? "main",
+    manifestJson: opts?.manifestJson ?? null,
+    gsRunDevId: opts?.gsRunDevId ?? null,
+    noBaseTop: opts?.noBaseTop ?? false
   };
 }
 
@@ -66,6 +67,7 @@ class BaseDiscardContext {
 const HEAD_RE = /^head$/i;
 const LINK_RE = /^link$/i;
 const SCRIPT_RE = /^script$/i;
+const BASE_RE = /^base$/i;
 class RootContext extends BaseContext {
   constructor(stream, fixed, bundle) {
     super(stream);
@@ -82,6 +84,9 @@ class RootContext extends BaseContext {
       return this;
     }
   }
+  //
+  // called by HeadContext
+  //
   tryTransferStyle(tag) {
     const rel = tag.attrs.find((attr) => attr.name == "rel")?.value;
     const href = tag.attrs.find((attr) => attr.name == "href")?.value;
@@ -132,7 +137,9 @@ class HeadContext extends BaseContext {
   constructor(root) {
     super(root.stream);
     __publicField(this, "root");
+    __publicField(this, "hasBaseTag");
     this.root = root;
+    this.hasBaseTag = false;
   }
   passStartTag(tag, raw) {
     if (SCRIPT_RE.test(tag.tagName) && this.root.tryTransferScript(tag)) {
@@ -140,6 +147,9 @@ class HeadContext extends BaseContext {
     } else if (LINK_RE.test(tag.tagName) && this.root.tryTransferStyle(tag)) {
       return tag.selfClosing ? this : new TransferedStyleContext(this);
     } else {
+      if (BASE_RE.test(tag.tagName)) {
+        this.hasBaseTag = true;
+      }
       super.passStartTag(tag, raw);
       return this;
     }
@@ -147,6 +157,9 @@ class HeadContext extends BaseContext {
   passEndTag(tag, raw) {
     let next;
     if (HEAD_RE.test(tag.tagName)) {
+      if (!this.hasBaseTag && !this.root.fixed.noBaseTop) {
+        this.injectBaseTop();
+      }
       this.injectInstructions();
       next = this.root;
     } else {
@@ -154,6 +167,13 @@ class HeadContext extends BaseContext {
     }
     super.passEndTag(tag, raw);
     return next;
+  }
+  injectBaseTop() {
+    this.stream.emitStartTag({
+      tagName: "base",
+      attrs: [{ name: "target", value: "_top" }],
+      selfClosing: true
+    });
   }
   injectInstructions() {
     const styles = JSON.stringify(this.root.fixed.stylesHtmlName);

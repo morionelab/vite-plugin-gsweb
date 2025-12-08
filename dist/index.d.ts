@@ -7,6 +7,7 @@ type Options = {
     mainGsName?: string;
     manifestJson?: string;
     gsRunDevId?: string;
+    noBaseTop?: boolean;
 };
 
 declare function export_default(options?: Options): PluginOption;

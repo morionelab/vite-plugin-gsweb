@@ -5,6 +5,7 @@ export type Options = {
   mainGsName?: string
   manifestJson?: string
   gsRunDevId?: string
+  noBaseTop?: boolean
 }
 
 export type FixedOptions = {
@@ -14,15 +15,17 @@ export type FixedOptions = {
   mainGsName: string
   manifestJson: string | null
   gsRunDevId: string | null
+  noBaseTop: boolean
 }
 
-export function fixOptions(o?: Options): FixedOptions {
+export function fixOptions(opts?: Options): FixedOptions {
   return {
-    stylesHtmlName: o?.stylesHtmlName ?? "styles",
-    scriptsHtmlName: o?.scriptsHtmlName ?? "scripts",
-    mainJsId: o?.mainJsId ?? "virtual:gsweb?doGet",
-    mainGsName: o?.mainGsName ?? "main",
-    manifestJson: o?.manifestJson ?? null,
-    gsRunDevId: o?.gsRunDevId ?? null,
+    stylesHtmlName: opts?.stylesHtmlName ?? "styles",
+    scriptsHtmlName: opts?.scriptsHtmlName ?? "scripts",
+    mainJsId: opts?.mainJsId ?? "virtual:gsweb?doGet",
+    mainGsName: opts?.mainGsName ?? "main",
+    manifestJson: opts?.manifestJson ?? null,
+    gsRunDevId: opts?.gsRunDevId ?? null,
+    noBaseTop: opts?.noBaseTop ?? false,
   }
 }

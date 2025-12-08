@@ -14,7 +14,9 @@ export function transHtmlAndBundle(
   const segments: Array<string> = []
   let ctx: RewritingContext = root
   stream
+    // writer stream events
     .on("data", (chunk) => segments.push(chunk))
+    // html rewriting events
     .on("startTag", (tag, raw) => {
       ctx = ctx.passStartTag(tag, raw)
     })
@@ -84,6 +86,7 @@ class BaseDiscardContext implements RewritingContext {
 const HEAD_RE = /^head$/i
 const LINK_RE = /^link$/i
 const SCRIPT_RE = /^script$/i
+const BASE_RE = /^base$/i
 
 class RootContext extends BaseContext {
   readonly fixed: FixedOptions
@@ -108,6 +111,9 @@ class RootContext extends BaseContext {
     }
   }
 
+  //
+  // called by HeadContext
+  //
   tryTransferStyle(tag: StartTag): boolean {
     const rel = tag.attrs.find((attr) => attr.name == "rel")?.value
     const href = tag.attrs.find((attr) => attr.name == "href")?.value
@@ -175,18 +181,26 @@ class RootContext extends BaseContext {
 
 class HeadContext extends BaseContext {
   readonly root: RootContext
+  hasBaseTag: boolean
 
   constructor(root: RootContext) {
     super(root.stream)
     this.root = root
+    this.hasBaseTag = false
   }
 
   passStartTag(tag: StartTag, raw: string): RewritingContext {
     if (SCRIPT_RE.test(tag.tagName) && this.root.tryTransferScript(tag)) {
+      // <script> to be removed
       return tag.selfClosing ? this : new TransferedScriptContext(this)
     } else if (LINK_RE.test(tag.tagName) && this.root.tryTransferStyle(tag)) {
+      // <link> to be removed
       return tag.selfClosing ? this : new TransferedStyleContext(this)
     } else {
+      // tags to be preserved
+      if (BASE_RE.test(tag.tagName)) {
+        this.hasBaseTag = true
+      }
       super.passStartTag(tag, raw)
       return this
     }
@@ -195,6 +209,10 @@ class HeadContext extends BaseContext {
   passEndTag(tag: EndTag, raw: string): RewritingContext {
     let next
     if (HEAD_RE.test(tag.tagName)) {
+      // extra tags and instructions to be injected
+      if (!this.hasBaseTag && !this.root.fixed.noBaseTop) {
+        this.injectBaseTop()
+      }
       this.injectInstructions()
       next = this.root
     } else {
@@ -202,6 +220,14 @@ class HeadContext extends BaseContext {
     }
     super.passEndTag(tag, raw)
     return next
+  }
+
+  private injectBaseTop() {
+    this.stream.emitStartTag({
+      tagName: "base",
+      attrs: [{ name: "target", value: "_top" }],
+      selfClosing: true,
+    })
   }
 
   private injectInstructions() {
