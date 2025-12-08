@@ -10,8 +10,8 @@ import { loadManifestJson } from "./misc"
 const PLUGIN_NAME = "gsweb"
 const VIRTUAL_ID_RE = /^virtual:gsweb\?([a-z]+)$/i
 const RESOLVED_ID_SERVER = "\0gsweb?server"
+const RESOLVED_ID_CLIENT = "\0gsweb?client"
 const RESOLVED_ID_DO_GET = "\0gsweb?doGet"
-const RESOLVED_ID_GS_RUN = "\0gsweb?gsRun"
 
 const DUMMY_MAIN = "__gsweb.js"
 
@@ -87,19 +87,19 @@ export default function (options?: Options): PluginOption {
         if (build) {
           return RESOLVED_ID_DO_GET
         }
-      } else if (key == "gsrun") {
+      } else if (key == "client") {
         if (build) {
-          return RESOLVED_ID_GS_RUN
+          return RESOLVED_ID_CLIENT
         } else {
-          if (fixed.gsRunDevId) {
-            const resolved = this.resolve(fixed.gsRunDevId)
+          if (fixed.devClientId) {
+            const resolved = this.resolve(fixed.devClientId)
             if (!resolved) {
-              logger?.error("failed in resolving gsRunDevId")
+              logger?.error("failed in resolving devClientId")
             }
             return resolved
           } else {
             logger?.error(
-              "gsRunDevId must be set to use virtual:gsweb?gsRun in dev"
+              "devClientId must be set to use virtual:gsweb?client in dev"
             )
           }
         }
@@ -116,9 +116,9 @@ export default function (options?: Options): PluginOption {
           return {
             code: virtual.doGetGs(fixed),
           }
-        } else if (id == RESOLVED_ID_GS_RUN) {
+        } else if (id == RESOLVED_ID_CLIENT) {
           return {
-            code: virtual.gsRunJs(),
+            code: virtual.clientJs(),
           }
         }
       }

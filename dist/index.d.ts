@@ -6,7 +6,7 @@ type Options = {
     mainJsId?: string;
     mainGsName?: string;
     manifestJson?: string;
-    gsRunDevId?: string;
+    devClientId?: string;
     noBaseTop?: boolean;
 };
 

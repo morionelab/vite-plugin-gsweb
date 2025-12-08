@@ -4,7 +4,7 @@ export type Options = {
   mainJsId?: string
   mainGsName?: string
   manifestJson?: string
-  gsRunDevId?: string
+  devClientId?: string
   noBaseTop?: boolean
 }
 
@@ -14,7 +14,7 @@ export type FixedOptions = {
   mainJsId: string
   mainGsName: string
   manifestJson: string | null
-  gsRunDevId: string | null
+  devClientId: string | null
   noBaseTop: boolean
 }
 
@@ -25,7 +25,7 @@ export function fixOptions(opts?: Options): FixedOptions {
     mainJsId: opts?.mainJsId ?? "virtual:gsweb?doGet",
     mainGsName: opts?.mainGsName ?? "main",
     manifestJson: opts?.manifestJson ?? null,
-    gsRunDevId: opts?.gsRunDevId ?? null,
+    devClientId: opts?.devClientId ?? null,
     noBaseTop: opts?.noBaseTop ?? false,
   }
 }

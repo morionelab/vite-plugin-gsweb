@@ -29,9 +29,13 @@ export function doGet() {
 `
 }
 
-export function gsRunJs(): string {
+export function clientJs(): string {
   return `
-const proxy = new Proxy(
+const history = google.scrpt.history
+const host = google.script.host
+const url = google.script.url
+
+const run = new Proxy(
   {},
   {
     get(_, name) {
@@ -51,6 +55,6 @@ const proxy = new Proxy(
   }
 )
 
-export default proxy
+export { history, host, url, run }
 `
 }
