@@ -1,12 +1,30 @@
 import type { FixedOptions } from "./options"
 
-export function doGetGs(fixed: FixedOptions): string {
+// virtual:gsweb?server
+export function serverGs(fixed: FixedOptions): string {
+  const className = "VitePlugin"
   const htmlFile = JSON.stringify("index.html")
+
   return `
+export class ${className} {
+  static htmlOutput() {
+    return HtmlService
+      .createTemplateFromFile(${htmlFile})
+      .evaluate()
+  }
+}
+`
+}
+
+// virtual:gsweb?doget
+export function doGetGs(fixed: FixedOptions): string {
+  const className = "VitePlugin"
+
+  return `
+import { ${className} } from "virtual:gsweb?server"
+
 export function doGet() {
-  return HtmlService
-    .createTemplateFromFile(${htmlFile})
-    .evaluate()
+  return ${className}.htmlOutput()
 }
 `
 }

@@ -9,6 +9,7 @@ import { loadManifestJson } from "./misc"
 
 const PLUGIN_NAME = "gsweb"
 const VIRTUAL_ID_RE = /^virtual:gsweb\?([a-z]+)$/i
+const RESOLVED_ID_SERVER = "\0gsweb?server"
 const RESOLVED_ID_DO_GET = "\0gsweb?doGet"
 const RESOLVED_ID_GS_RUN = "\0gsweb?gsRun"
 
@@ -78,7 +79,11 @@ export default function (options?: Options): PluginOption {
       if (!match) return
 
       const key = match[1]?.toLowerCase()
-      if (key == "doget") {
+      if (key == "server") {
+        if (build) {
+          return RESOLVED_ID_SERVER
+        }
+      } else if (key == "doget") {
         if (build) {
           return RESOLVED_ID_DO_GET
         }
@@ -103,7 +108,11 @@ export default function (options?: Options): PluginOption {
 
     load(id) {
       if (build) {
-        if (id == RESOLVED_ID_DO_GET) {
+        if (id == RESOLVED_ID_SERVER) {
+          return {
+            code: virtual.serverGs(fixed),
+          }
+        } else if (id == RESOLVED_ID_DO_GET) {
           return {
             code: virtual.doGetGs(fixed),
           }

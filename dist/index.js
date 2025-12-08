@@ -279,13 +279,26 @@ function transGs(code, ast) {
   return ms.toString();
 }
 
-function doGetGs(fixed) {
+function serverGs(fixed) {
+  const className = "VitePlugin";
   const htmlFile = JSON.stringify("index.html");
   return `
+export class ${className} {
+  static htmlOutput() {
+    return HtmlService
+      .createTemplateFromFile(${htmlFile})
+      .evaluate()
+  }
+}
+`;
+}
+function doGetGs(fixed) {
+  const className = "VitePlugin";
+  return `
+import { ${className} } from "virtual:gsweb?server"
+
 export function doGet() {
-  return HtmlService
-    .createTemplateFromFile(${htmlFile})
-    .evaluate()
+  return ${className}.htmlOutput()
 }
 `;
 }
@@ -334,6 +347,7 @@ async function loadManifestJson(fs, root, fixed) {
 
 const PLUGIN_NAME = "gsweb";
 const VIRTUAL_ID_RE = /^virtual:gsweb\?([a-z]+)$/i;
+const RESOLVED_ID_SERVER = "\0gsweb?server";
 const RESOLVED_ID_DO_GET = "\0gsweb?doGet";
 const RESOLVED_ID_GS_RUN = "\0gsweb?gsRun";
 const DUMMY_MAIN = "__gsweb.js";
@@ -388,7 +402,11 @@ function index(options) {
       const match = VIRTUAL_ID_RE.exec(source);
       if (!match) return;
       const key = match[1]?.toLowerCase();
-      if (key == "doget") {
+      if (key == "server") {
+        if (build) {
+          return RESOLVED_ID_SERVER;
+        }
+      } else if (key == "doget") {
         if (build) {
           return RESOLVED_ID_DO_GET;
         }
@@ -412,7 +430,11 @@ function index(options) {
     },
     load(id) {
       if (build) {
-        if (id == RESOLVED_ID_DO_GET) {
+        if (id == RESOLVED_ID_SERVER) {
+          return {
+            code: serverGs()
+          };
+        } else if (id == RESOLVED_ID_DO_GET) {
           return {
             code: doGetGs()
           };
